@@ -1,6 +1,6 @@
 # whisper-transcriber
 
-Transcribe vídeos y audios locales con [OpenAI Whisper](https://github.com/openai/whisper) usando aceleración CUDA.
+Transcribe vídeos y audios con [OpenAI Whisper](https://github.com/openai/whisper) usando aceleración CUDA. Soporta archivos locales y descarga automática desde YouTube y otras plataformas vía [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 
 ## Requisitos
 
@@ -21,31 +21,58 @@ cd whisper-transcriber
 uv sync
 ```
 
-`uv sync` descarga PyTorch con soporte CUDA 12.8 y todas las dependencias de forma automática.
+`uv sync` descarga PyTorch cu118 y todas las dependencias automáticamente.
 
 ## Uso
+
+### Archivo local
 
 ```bash
 # Transcripción básica (salida por stdout)
 uv run python main.py video.mp4
 
-# Especificar modelo y guardar en archivo
-uv run python main.py video.mp4 -m medium -o transcripcion.txt
+# Guardar en archivo con modelo y idioma específicos
+uv run python main.py video.mp4 -m medium -l es -o transcripcion.txt
 
-# Forzar idioma español
-uv run python main.py video.mp4 -l es
-
-# Traducir al inglés (independientemente del idioma del vídeo)
+# Traducir al inglés
 uv run python main.py video.mp4 -t translate
 ```
+
+### Lista de URLs (descarga + transcripción en lote)
+
+Crea un fichero `lista.txt` con una URL por línea (las líneas que empiezan por `#` se ignoran):
+
+```
+# Documentales
+https://www.youtube.com/watch?v=XXXXXXXXXXX
+https://www.youtube.com/watch?v=YYYYYYYYYYY
+
+# Conferencias
+https://vimeo.com/ZZZZZZZZZ
+```
+
+```bash
+# Descargar, renombrar y transcribir todos los vídeos
+uv run python main.py -f lista.txt
+
+# Especificar directorio de salida y modelo
+uv run python main.py -f lista.txt -d mis_videos -m medium -l es
+```
+
+Para cada URL el proceso es:
+1. Descarga el vídeo con yt-dlp en la mejor calidad disponible.
+2. Renombra el archivo al título del vídeo (sanitizado para el sistema de ficheros).
+3. Genera una transcripción `.txt` con el mismo nombre en el mismo directorio.
 
 ### Opciones
 
 | Opción | Corta | Por defecto | Descripción |
 |--------|-------|-------------|-------------|
+| `--fichero-lista` | `-f` | — | Fichero con URLs a descargar y transcribir |
 | `--modelo` | `-m` | `small` | Modelo Whisper: `tiny`, `base`, `small`, `medium`, `large`, `large-v2`, `large-v3` |
-| `--idioma` | `-l` | autodetección | Código ISO del idioma del audio (`es`, `en`, `fr`, ...) |
-| `--salida` | `-o` | stdout | Archivo `.txt` donde guardar la transcripción |
+| `--idioma` | `-l` | autodetección | Código ISO del idioma: `es`, `en`, `fr`… |
+| `--salida` | `-o` | stdout | Archivo `.txt` de salida (solo en modo archivo local) |
+| `--directorio` | `-d` | `descargas/` | Directorio de salida en modo lista |
 | `--tarea` | `-t` | `transcribe` | `transcribe` conserva el idioma; `translate` traduce al inglés |
 
 ## Modelos disponibles
@@ -64,8 +91,11 @@ uv run python main.py video.mp4 -t translate
 
 Cualquier formato soportado por ffmpeg: `.mp4`, `.mkv`, `.avi`, `.mov`, `.mp3`, `.wav`, `.ogg`, `.flac`, etc.
 
+Las URLs admiten cualquier plataforma compatible con yt-dlp: YouTube, Vimeo, Twitch, Twitter/X, etc.
+
 ## Dependencias principales
 
 - [`openai-whisper`](https://github.com/openai/whisper) — modelo de transcripción
+- [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) — descarga de vídeos
 - [`torch` (cu118)](https://pytorch.org/) — backend CUDA (soporta Pascal CC 6.1 en adelante)
 - [`ffmpeg`](https://ffmpeg.org/) — decodificación de vídeo/audio (instalado a nivel de sistema)
